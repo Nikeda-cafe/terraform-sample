@@ -241,3 +241,4 @@ aws s3 ls s3://sample-terraform-state-bucket-na/
 
 - **awslabs.aws-documentation-mcp-server** - AWS ドキュメントの検索
 - **awslabs.terraform-mcp-server** - Terraform プロバイダーのドキュメントと検証
+

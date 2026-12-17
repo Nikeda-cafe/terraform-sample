@@ -1,65 +1,65 @@
-# Copilot Instructions for Terraform Project
+# Terraform プロジェクト向け Copilot 指示
 
-## Project Overview
+## プロジェクト概要
 
-This is a **Terraform monorepo** for AWS infrastructure with service-oriented architecture. The project manages multiple applications (Next.js, Express, Laravel) with shared infrastructure (RDS, Bastion, VPC Endpoints). Each service and the shared infrastructure have their own root modules organized by environment (dev/prod).
+AWS インフラをサービス指向で管理する **Terraform モノレポ**です。複数のアプリケーション（Next.js、Express、Laravel）と、共有インフラ（RDS、踏み台、VPC エンドポイント）を扱います。各サービスと共有インフラは、環境（dev / prod）ごとに分けた独自のルートモジュールを持ちます。
 
-**Key repositories/paths:**
-- `/shared/` - Shared infrastructure (RDS MySQL, EC2 Bastion, VPC Endpoints)
-- `/nextjs-app/` - Next.js application ECS infrastructure
-- `/express-app/` - Express application ECS infrastructure
-- `/laravel-app/` - Laravel application ECS infrastructure (configuration exists)
-- `/docs/` - Architecture and design documentation
+**主要なパス:**
+- `/shared/` - 共有インフラ（RDS MySQL、EC2 踏み台、VPC エンドポイント）
+- `/nextjs-app/` - Next.js アプリケーションの ECS インフラ
+- `/express-app/` - Express アプリケーションの ECS インフラ
+- `/laravel-app/` - Laravel アプリケーションの ECS インフラ（設定あり）
+- `/docs/` - アーキテクチャと設計のドキュメント
 
-## Project Structure
+## プロジェクト構成
 
 ```
 terraform/
 ├── shared/
 │   ├── modules/
-│   │   ├── rds/             # MySQL RDS instance module
-│   │   ├── bastion/         # EC2 Bastion host module
-│   │   └── vpc-endpoints/   # VPC Endpoints for ECR/CloudWatch
+│   │   ├── rds/             # MySQL RDS インスタンスモジュール
+│   │   ├── bastion/         # EC2 踏み台ホストモジュール
+│   │   └── vpc-endpoints/   # ECR / CloudWatch 用 VPC エンドポイント
 │   └── environment/
-│       ├── dev/             # Dev environment deployment
-│       └── prod/            # Prod environment deployment
+│       ├── dev/             # 開発環境のデプロイ
+│       └── prod/            # 本番環境のデプロイ
 ├── {nextjs|express|laravel}-app/
 │   ├── modules/
-│   │   └── ecs/             # ECS cluster, service, ALB
+│   │   └── ecs/             # ECS クラスター、サービス、ALB
 │   └── environment/
 │       ├── dev/
 │       └── prod/
 └── docs/
-    ├── overview.md          # Architecture overview
+    ├── overview.md          # アーキテクチャ概要
     └── /shared/modules/
-        ├── DESIGN.md        # Architecture and network design
-        └── SPECIFICATION.md # Implementation specifications
+        ├── DESIGN.md        # アーキテクチャとネットワーク設計
+        └── SPECIFICATION.md # 実装仕様
 ```
 
-## Deployment Order (Critical)
+## デプロイ順序（重要）
 
-VPC Endpoints must be deployed before ECS services can pull images from ECR:
+ECS サービスが ECR からイメージを取得できるようにするには、先に VPC エンドポイントをデプロイする必要があります。
 
-1. **shared** (VPC Endpoints, RDS, Bastion)
+1. **shared**（VPC エンドポイント、RDS、踏み台）
 2. **nextjs-app**
 3. **express-app**
-4. **laravel-app** (if needed)
+4. **laravel-app**（必要な場合）
 
-## Terraform Workflow
+## Terraform の作業手順
 
-### Basic Commands
+### 基本コマンド
 
-All Terraform commands are executed from the environment-specific directory (`{service}/environment/{dev|prod}/`).
+Terraform コマンドは、すべて環境ごとのディレクトリ（`{service}/environment/{dev|prod}/`）で実行します。
 
 ```bash
-# From service/environment/dev directory:
-terraform init          # Initialize workspace (required after cloning)
-terraform plan          # Preview changes
-terraform apply         # Apply changes
-terraform destroy       # Remove infrastructure (use with caution)
+# service/environment/dev ディレクトリから実行:
+terraform init          # ワークスペースの初期化（クローン後に必須）
+terraform plan          # 変更のプレビュー
+terraform apply         # 変更の適用
+terraform destroy       # インフラの削除（慎重に使う）
 ```
 
-### Example: Deploy shared infrastructure to dev
+### 例: 共有インフラを dev にデプロイする
 
 ```bash
 cd shared/environment/dev
@@ -68,172 +68,176 @@ terraform plan
 terraform apply
 ```
 
-### To validate changes without applying
+### 適用せずに変更を確認する
 
 ```bash
 cd {service}/environment/{dev|prod}
 terraform plan -out=tfplan
-# Review the plan file
+# プランファイルを確認する
 terraform apply tfplan
 ```
 
-## Backend Configuration
+## バックエンド設定
 
-- **Type:** S3 remote backend
-- **Bucket:** `sample-terraform-state-bucket-na`
-- **State keys:** `{service}/{environment}/terraform.tfstate`
-  - Example: `shared/dev/terraform.tfstate`, `nextjs-app/prod/terraform.tfstate`
-- **Region:** ap-northeast-1 (Tokyo)
+- **種類:** S3 リモートバックエンド
+- **バケット:** `sample-terraform-state-bucket-na`
+- **state キー:** `{service}/{environment}/terraform.tfstate`
+  - 例: `shared/dev/terraform.tfstate`、`nextjs-app/prod/terraform.tfstate`
+- **リージョン:** ap-northeast-1（東京）
 
-State files are **isolated per service and environment** to allow independent deployments.
+state ファイルは **サービスと環境ごとに分離** されており、独立してデプロイできます。
 
-## Configuration Management
+## 設定管理
 
-### Terraform Variables
+### Terraform 変数
 
-Each environment uses `terraform.tfvars` for configuration:
+各環境は `terraform.tfvars` で設定します。
 
 ```bash
 shared/environment/dev/terraform.tfvars
 ```
 
-**Common variables:**
-- `environment` - "dev" or "prod"
-- `prefix` - Resource name prefix (e.g., "dev-", "prod-")
-- `region` - AWS region (ap-northeast-1)
-- `tags` - Common tags applied to all resources
+**共通変数:**
+- `environment` - `"dev"` または `"prod"`
+- `prefix` - リソース名のプレフィックス（例: `"dev-"`、`"prod-"`）
+- `region` - AWS リージョン（ap-northeast-1）
+- `tags` - 全リソースに付与する共通タグ
 
-**Service-specific variables:**
-- **shared:** `db_name`, `db_master_username`, `db_master_password`, `allocated_storage`, `bastion_instance_type`
-- **ECS apps:** Instance types, desired task counts, container image URIs, port mappings
+**サービス固有の変数:**
+- **shared:** `db_name`、`db_master_username`、`db_master_password`、`allocated_storage`、`bastion_instance_type`
+- **ECS アプリ:** インスタンスタイプ、希望タスク数、コンテナイメージ URI、ポートマッピング
 
-Sensitive values (passwords, secrets) are excluded from git via `.gitignore` (*.tfvars).
+パスワードやシークレットなどの機密値は、`.gitignore`（`*.tfvars`）により git から除外します。
 
-### Working with modules
+### モジュールの使い方
 
-Modules are located in `modules/` subdirectories and referenced in root module `main.tf`:
+モジュールは `modules/` 配下に置き、ルートモジュールの `main.tf` から参照します。
 
 ```hcl
 module "rds" {
   source = "../../modules/rds"
   environment = var.environment
-  # ... pass variables to module
+  # ... モジュールへ変数を渡す
 }
 ```
 
-**Common modules:**
-- `rds` - MySQL database instance with security groups and subnet groups
-- `bastion` - EC2 instance for secure DB access via Session Manager
-- `vpc-endpoints` - VPC endpoints for ECR and CloudWatch Logs
-- `ecs` - ECS cluster, service, ALB (shared between app modules)
+**主なモジュール:**
+- `rds` - セキュリティグループとサブネットグループを含む MySQL データベースインスタンス
+- `bastion` - Session Manager 経由で DB に安全にアクセスするための EC2 インスタンス
+- `vpc-endpoints` - ECR と CloudWatch Logs 用の VPC エンドポイント
+- `ecs` - ECS クラスター、サービス、ALB（アプリモジュール間で共通）
 
-## AWS Resources and Networking
+## AWS リソースとネットワーク
 
-### Existing AWS Infrastructure
+### 既存の AWS インフラ
 
-The Terraform code references existing resources by tag/name filters:
+Terraform コードは、タグや名前のフィルタで既存リソースを参照します。
 
-- **VPC:** `udemy-aws-container-vpc` (CIDR: 10.0.0.0/16)
-- **Public Subnets:** Tagged with `udemy-aws-container-subnet-public*`
-- **Private Subnets:** Tagged with `udemy-aws-container-subnet-private*`
-- **ECR Repositories:** Referenced by name in ECS task definitions
+- **VPC:** `udemy-aws-container-vpc`（CIDR: 10.0.0.0/16）
+- **パブリックサブネット:** `udemy-aws-container-subnet-public*` のタグ
+- **プライベートサブネット:** `udemy-aws-container-subnet-private*` のタグ
+- **ECR リポジトリ:** ECS タスク定義から名前で参照
 
-Resources are looked up using `data` sources (e.g., `data.aws_vpc`, `data.aws_subnets`) rather than hardcoded IDs.
+リソースは ID をハードコードせず、`data` ソース（例: `data.aws_vpc`、`data.aws_subnets`）で検索します。
 
-### Network Security
+### ネットワークセキュリティ
 
-- **RDS:** Accessible only from Bastion security group (port 3306)
-- **Bastion:** Access via AWS Session Manager (IAM, no SSH keys required)
-- **ECS:** ALB handles inbound traffic; tasks communicate with RDS through Bastion
-- **VPC Endpoints:** Allow private communication with ECR and CloudWatch without internet gateway
+- **RDS:** 踏み台のセキュリティグループからのみアクセス可能（ポート 3306）
+- **踏み台:** AWS Session Manager 経由でアクセス（IAM。SSH 鍵は不要）
+- **ECS:** 受信トラフィックは ALB が処理し、タスクは踏み台経由で RDS と通信する
+- **VPC エンドポイント:** インターネットゲートウェイを使わず、ECR と CloudWatch へプライベートに通信できる
 
-## Development Practices
+## 開発上の慣例
 
-### Pull Request Reviews
+### プルリクエストのレビュー
 
-- **Language:** All pull request reviews, review comments, and review summaries must be written in Japanese.
+- **言語:** プルリクエストのレビュー、レビューコメント、レビュー概要はすべて日本語で書く。
 
-### Before modifying infrastructure
+### インフラを変更する前に
 
-1. Read the relevant documentation:
-   - `docs/overview.md` - High-level architecture
-   - `shared/modules/DESIGN.md` - Network and security design
-   - `shared/modules/SPECIFICATION.md` - Module implementation details
+1. 関連ドキュメントを読む:
+   - `docs/overview.md` - 全体のアーキテクチャ
+   - `shared/modules/DESIGN.md` - ネットワークとセキュリティの設計
+   - `shared/modules/SPECIFICATION.md` - モジュールの実装詳細
 
-2. Run `terraform plan` and review changes carefully:
+2. `terraform plan` を実行し、変更を慎重に確認する:
    ```bash
    cd {service}/environment/{env}
    terraform plan
    ```
 
-3. Understand resource dependencies before applying:
-   - `shared` must be deployed first
-   - App modules depend on shared infrastructure
+3. 適用前にリソースの依存関係を把握する:
+   - `shared` を先にデプロイする
+   - アプリモジュールは共有インフラに依存する
 
-### Code organization conventions
+### コード構成の規約
 
-- **File structure:** Each module has files for related resources (`security_group.tf`, `db_instance.tf`, etc.)
-- **Variable naming:** Use `snake_case`; sensitive vars annotated with `sensitive = true`
-- **Resource naming:** Prefix with `var.prefix` for environment distinction (e.g., `"${var.prefix}rds-sg"`)
-- **Data sources:** Use tag-based lookups instead of hardcoded resource IDs
-- **Outputs:** Each module exports key resource IDs/ARNs needed by other modules
+- **ファイル構成:** 各モジュールは関連リソースごとにファイルを分ける（`security_group.tf`、`db_instance.tf` など）
+- **変数名:** `snake_case` を使う。機密の変数には `sensitive = true` を付ける
+- **リソース名:** 環境を区別するため `var.prefix` を付ける（例: `"${var.prefix}rds-sg"`）
+- **データソース:** リソース ID のハードコードではなく、タグによる検索を使う
+- **出力:** 各モジュールは、他モジュールが必要とする主要なリソース ID / ARN を出力する
 
-### Resource synchronization
+### リソースの同期
 
-The `ecs` module is **duplicated** in both `nextjs-app` and `express-app`. Changes to one must be reflected in the other manually.
+`ecs` モジュールは `nextjs-app` と `express-app` の **両方に複製** されています。片方を変更したら、もう片方へも手動で反映してください。
 
-## Checkov Security Scanning (Optional)
+## Checkov によるセキュリティスキャン（任意）
 
-The AWS Documentation + Terraform MCP servers are configured (see `.cursor/mcp.json`). Checkov can be run manually to scan for security issues:
+AWS Documentation と Terraform の MCP サーバーが設定されています（`.cursor/mcp.json` を参照）。セキュリティ上の問題は、Checkov を手動で実行して確認できます。
 
 ```bash
 checkov --framework terraform --directory ./
 ```
 
-## State Migration Notes
+## state 移行時の注意
 
-If migrating from legacy `environment/{dev|prod}` structure to the new service-separated structure:
+旧来の `environment/{dev|prod}` 構成から、サービス分割後の構成へ移行する場合:
 
-1. Use `terraform state mv` or `terraform state pull/push` to move resources
-2. `vpc_endpoints` resources go to `shared`
-3. `ecs` resources go to respective app modules
-4. Delete old `.terraform/` directories after migration (they'll be regenerated with `init`)
+1. `terraform state mv`、または `terraform state pull` / `push` でリソースを移す
+2. `vpc_endpoints` のリソースは `shared` へ移す
+3. `ecs` のリソースは対応するアプリモジュールへ移す
+4. 移行後、古い `.terraform/` ディレクトリは削除する（`init` で再生成される）
 
-## Useful Tips
+## 便利なヒント
 
-- **Validate syntax** without AWS credentials: `terraform validate`
-- **Format code:** `terraform fmt -recursive` (from repo root)
-- **Inspect current state:** `terraform state list` and `terraform state show <resource>`
-- **Debug output:** Add `TF_LOG=DEBUG` environment variable before running commands
-- **Dry-run with lock:** Use `terraform plan -out=tfplan` to save the plan and `terraform apply tfplan` for exactly what was planned
+- **構文チェック**（AWS 認証情報なし）: `terraform validate`
+- **コード整形:** `terraform fmt -recursive`（リポジトリルートから）
+- **現在の state を確認:** `terraform state list` と `terraform state show <resource>`
+- **デバッグ出力:** コマンド実行前に環境変数 `TF_LOG=DEBUG` を設定する
+- **内容を固定したドライラン:** `terraform plan -out=tfplan` でプランを保存し、`terraform apply tfplan` でその内容だけを適用する
 
-## Troubleshooting
+## トラブルシューティング
 
-### Backend lock
+### バックエンドのロック
 
-If Terraform is stuck due to a lock file:
+ロックファイルで Terraform が止まっている場合:
+
 ```bash
 terraform force-unlock <LOCK_ID>
 ```
 
-### Drift detection
+### ドリフトの検出
 
-To check if real AWS resources diverged from state:
+実際の AWS リソースが state とずれていないか確認するには:
+
 ```bash
 terraform plan
 ```
 
-If significant drift occurs, review the changes carefully before applying.
+大きなドリフトがある場合は、適用前に変更内容を慎重に確認してください。
 
-### Missing state file
+### state ファイルが見つからない
 
-Ensure S3 backend bucket exists and AWS credentials are configured:
+S3 バックエンドのバケットが存在し、AWS 認証情報が設定されていることを確認してください。
+
 ```bash
 aws s3 ls s3://sample-terraform-state-bucket-na/
 ```
 
-## MCP Servers
+## MCP サーバー
 
-The following MCP servers are configured in `.cursor/mcp.json`:
-- **awslabs.aws-documentation-mcp-server** - AWS documentation search
-- **awslabs.terraform-mcp-server** - Terraform provider documentation and validation
+`.cursor/mcp.json` には次の MCP サーバーが設定されています。
+
+- **awslabs.aws-documentation-mcp-server** - AWS ドキュメントの検索
+- **awslabs.terraform-mcp-server** - Terraform プロバイダーのドキュメントと検証

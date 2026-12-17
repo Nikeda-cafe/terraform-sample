@@ -21,6 +21,16 @@ resource "aws_security_group_rule" "ssh_from_master" {
   description              = "SSH from Ansible master"
 }
 
+resource "aws_security_group_rule" "mysql_within_group" {
+  type                     = "ingress"
+  from_port                = 3306
+  to_port                  = 3306
+  protocol                 = "tcp"
+  source_security_group_id = aws_security_group.ansible.id
+  security_group_id        = aws_security_group.ansible.id
+  description              = "MySQL from instances in this security group"
+}
+
 resource "aws_security_group_rule" "http" {
   type              = "ingress"
   from_port         = 80

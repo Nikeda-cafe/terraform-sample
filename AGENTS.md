@@ -231,6 +231,7 @@ terraform plan
 
 S3 バックエンドのバケットが存在し、AWS 認証情報が設定されていることを確認してください。
 
+
 ```bash
 aws s3 ls s3://sample-terraform-state-bucket-na/
 ```

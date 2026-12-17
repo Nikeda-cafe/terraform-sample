@@ -37,5 +37,7 @@ resource "aws_instance" "ansible" {
     }
   )
 
-  depends_on = []
+  lifecycle {
+    ignore_changes = [ami]
+  }
 }
